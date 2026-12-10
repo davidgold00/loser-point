@@ -1,96 +1,32 @@
-# The Loser Point: How the NHL Pays Teams to Stop Playing Hockey
+# The Loser Point
 
-> **Status: Phase 0 (scaffold) complete.** The empirical results below are
-> placeholders until the data pipeline (Phases 1-6) is built. Nothing in this
-> section should be cited until this notice is removed.
+**Do NHL teams shoot less when a regulation tie guarantees both sides a standings point?** This project uses real NHL games to compare how shot rates change late in tied games versus when a team trails by one goal. It also explores how alternative point systems would change recorded standings if game outcomes stayed the same.
 
-Since 2005-06 the NHL has awarded 2 points for any win, 1 point for an
-overtime/shootout loss, and 0 for a regulation loss — a game that reaches
-overtime distributes 3 points instead of 2. Two teams tied late in the third
-period face a distorted incentive: play conservatively, reach overtime, and
-both leave with a guaranteed point. This project measures that distortion
-directly in shot-attempt data, tests whether it emerged with the 2005 rule
-change, and quantifies its effect on standings and playoff berths.
+## Start with the research
 
-## Why this matters beyond hockey
+This default branch is the original scaffold. The [research branch](https://github.com/davidgold00/loser-point/tree/Phase4) contains the later models, robustness checks, and standings counterfactual code. Its findings are research results, not a finished app.
 
-Payment structures change behavior, and the change is often invisible until
-someone measures it directly against a matched counterfactual. The same
-mechanism-design logic — a floor or bonus that kicks in near a threshold —
-shows up in sales compensation plans, quota structures, and marketplace fee
-schedules, and this project is a fully worked, verifiable example of finding
-and sizing that kind of distortion in the wild.
+- **Regular season:** In the documented model, the late-game shift in unblocked shot attempts for tied teams was **5.6% lower** than the corresponding shift for teams down one goal (95% interval: **3.0% to 8.1% lower**).
+- **Important check:** The gap was larger in playoff games (**13.2% lower**), where there are no standings points. The association alone does not show that the overtime-loss point caused the regular-season pattern.
 
-## Key findings
+[Main model and comparison group](https://github.com/davidgold00/loser-point/blob/Phase4/docs/decisions/0009-main-model-choices.md) · [Playoff and second-period checks](https://github.com/davidgold00/loser-point/blob/Phase4/docs/decisions/0010-playoff-placebo-not-null.md) · [Counterfactual design](https://github.com/davidgold00/loser-point/blob/Phase4/docs/decisions/0015-counterfactual-standings.md)
 
-*(to be filled in after Phase 2's go/no-go descriptive figure and Phase 3's
-main model — see [docs/methodology.md](docs/methodology.md) for the
-pre-registered predictions this project is testing.)*
+## Rules and data
 
-## What this design can and can't claim
+The NHL began awarding a point to regular-season overtime losers in **1999–2000**; it added the shootout in **2005–06**. Do not treat those as the same rule change. [NHL historical rule changes](https://records.nhl.com/history/historical-rule-changes)
 
-This is an event-study / difference-in-differences design, not a textbook
-regression discontinuity — there is no sharp cutoff in a running variable
-with local randomization, because which games are tied late is not randomly
-assigned (evenly matched teams are more likely to reach a tie). See
-[docs/methodology.md](docs/methodology.md) for the full identification
-discussion and how team/opponent/Elo controls address it.
+[MoneyPuck](https://moneypuck.com/data.htm) provides shot-level data from 2007–08 onward; it includes goals, saves and misses, but not blocked shots. The research branch documents the NHL schedules and standings and the separate historical goal-timing data used for earlier comparisons. The modern MoneyPuck sample by itself cannot identify what changed when the original overtime-loss point was introduced.
 
-## Architecture
+## Run the research branch
 
-```mermaid
-flowchart LR
-    A[MoneyPuck shot CSVs] --> D[validate/schemas]
-    B[NHL API standings/schedule] --> D
-    C[Hockey-Reference boxscores] --> D
-    D --> E[panel/score_state + build_panel]
-    E --> F[analysis/*]
-    F --> G[viz/figures]
-    F --> H[Streamlit app]
-    G --> I[README + memo]
-```
+Use Python 3.11+ and [uv](https://docs.astral.sh/uv/). The research branch's Makefile lists the data download, panel, analysis and test steps. The full pipeline downloads external data; `make test` does not reproduce the published estimates by itself.
 
-## Quickstart
-
-```bash
-git clone <this-repo>
+```sh
+git clone --branch Phase4 https://github.com/davidgold00/loser-point.git
 cd loser-point
-make setup   # uv sync + pre-commit install
-make all     # data -> panel -> analysis -> test, end to end
-make app     # launch the Streamlit app locally
+uv sync --extra dev
+make test
+make data panel analysis
 ```
 
-## Repo map
-
-See the top-level directory docstrings in `src/loserpoint/*/__init__.py` for
-what each pipeline stage owns, and `docs/decisions/` for the reasoning behind
-every nontrivial analytical choice (empty-net policy, minute-boundary
-convention, clustering choice, etc.).
-
-## Data sources
-
-- **MoneyPuck** (moneypuck.com) — shot-level data for 2007-08 onward. Please
-  credit MoneyPuck if you reuse this data; see their site for attribution terms.
-- **NHL API**, via the community-maintained `nhl-api-py` client — standings,
-  schedules, and game metadata.
-- **Hockey-Reference** — pre-2007 goal-timestamp boxscores, scraped politely
-  (one request per ≥4s, cached, resumable). Stathead's bulk-export tier is the
-  sanctioned alternative for larger-scale reuse.
-
-## Testing philosophy
-
-`score_state.py` and `validate/` are held to 100% line coverage; the rest of
-`src/loserpoint` to ≥90%, enforced in CI. The panel-construction test suite
-includes property-based tests (hypothesis), hand-verified "golden game"
-fixtures, and a full simulate-and-recover harness that injects a known
-turtling effect into synthetic data and checks the estimation pipeline
-recovers it.
-
-## Limitations & future work
-
-Tracked as they're discovered in `docs/decisions/bugs_found.md` and the
-limitations section of `docs/methodology.md`.
-
-## Acknowledgments
-
-MoneyPuck.com, the NHL API community client maintainers, and Hockey-Reference.
+[Research Makefile](https://github.com/davidgold00/loser-point/blob/Phase4/Makefile) · [Methodology and scope](https://github.com/davidgold00/loser-point/blob/Phase4/docs/methodology.md)
