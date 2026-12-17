@@ -1,96 +1,36 @@
-# The Loser Point: How the NHL Pays Teams to Stop Playing Hockey
+# The Loser Point
 
-> **Status: Phase 0 (scaffold) complete.** The empirical results below are
-> placeholders until the data pipeline (Phases 1-6) is built. Nothing in this
-> section should be cited until this notice is removed.
+**Do NHL teams take fewer chances late in tied games when getting to overtime guarantees each team a standings point?** The analysis compares late-game changes in unblocked shot attempts for teams that are tied versus teams trailing by one goal. It also re-scores completed seasons under alternative points systems.
 
-Since 2005-06 the NHL has awarded 2 points for any win, 1 point for an
-overtime/shootout loss, and 0 for a regulation loss. A game that reaches
-overtime distributes 3 points instead of 2. Two teams tied late in the third
-period face a distorted incentive: play conservatively, reach overtime, and
-both leave with a guaranteed point. This project measures that distortion
-directly in shot-attempt data, tests whether it emerged with the 2005 rule
-change, and quantifies its effect on standings and playoff berths.
+## What the evidence shows
 
-## Why this matters beyond hockey
+- **Regular season:** The late-game shift in unblocked shot attempts was **5.6% lower** for tied teams than for teams trailing by one (95% interval: **3.0% to 8.1% lower**).
+- **Playoffs:** The same gap was **13.2% lower**, even though playoff games do not award standings points. The regular-season association does not establish that the point caused more conservative play.
+- **Standings replay:** The scorer reproduced five official standings statistics for all **584 team-seasons** before changing the point rules. The alternative tables hold game outcomes fixed and approximate tiebreaks. They show how the same results would be re-scored, not how teams would play under a new rule.
 
-Payment structures change behavior, and the change is often invisible until
-someone measures it directly against a matched counterfactual. The same
-mechanism-design logic — a floor or bonus that kicks in near a threshold —
-shows up in sales compensation plans, quota structures, and marketplace fee
-schedules, and this project is a fully worked, verifiable example of finding
-and sizing that kind of distortion in the wild.
+[Model choices](docs/decisions/0009-main-model-choices.md) · [Playoff and second-period checks](docs/decisions/0010-playoff-placebo-not-null.md) · [Standings validation and rules](docs/decisions/0015-counterfactual-standings.md)
 
-## Key findings
+## Data and scope
 
-*(to be filled in after Phase 2's go/no-go descriptive figure and Phase 3's
-main model — see [docs/methodology.md](docs/methodology.md) for the
-pre-registered predictions this project is testing.)*
+[MoneyPuck](https://moneypuck.com/data.htm) supplies modern shot data from 2007–08 onward. The NHL supplies game results, season formats and standings. The project treats earlier historical goal timing as a separate source; the modern shot series does not span the 1999–2000 introduction of the overtime-loss point or the 2005–06 introduction of the shootout. See [the research design](docs/methodology.md) for controls, assumptions and caveats.
 
-## What this design can and can't claim
+## Reproduce from this branch
 
-This is an event-study / difference-in-differences design, not a textbook
-regression discontinuity — there is no sharp cutoff in a running variable
-with local randomization, because which games are tied late is not randomly
-assigned (evenly matched teams are more likely to reach a tie). See
-[docs/methodology.md](docs/methodology.md) for the full identification
-discussion and how team/opponent/Elo controls address it.
+Use Python 3.11 or later and [uv](https://docs.astral.sh/uv/).
 
-## Architecture
-
-```mermaid
-flowchart LR
-    A[MoneyPuck shot CSVs] --> D[validate/schemas]
-    B[NHL API standings/schedule] --> D
-    C[Hockey-Reference boxscores] --> D
-    D --> E[panel/score_state + build_panel]
-    E --> F[analysis/*]
-    F --> G[viz/figures]
-    F --> H[Streamlit app]
-    G --> I[README + memo]
-```
-
-## Quickstart
-
-```bash
-git clone <this-repo>
+```sh
+git clone --branch Phase4 https://github.com/davidgold00/loser-point.git
 cd loser-point
-make setup   # uv sync + pre-commit install
-make all     # data -> panel -> analysis -> test, end to end
-make app     # launch the Streamlit app locally
+uv sync --extra dev
+make test
+make data panel analysis
 ```
 
-## Repo map
+The test target checks the code; it does not regenerate the research results. The full pipeline fetches external data for the panel and analysis. The [Makefile](Makefile) lists the commands in order.
 
-See the top-level directory docstrings in `src/loserpoint/*/__init__.py` for
-what each pipeline stage owns, and `docs/decisions/` for the reasoning behind
-every nontrivial analytical choice (empty-net policy, minute-boundary
-convention, clustering choice, etc.).
+## Repository map
 
-## Data sources
-
-- **MoneyPuck** (moneypuck.com) — shot-level data for 2007-08 onward. Please
-  credit MoneyPuck if you reuse this data; see their site for attribution terms.
-- **NHL API**, via the community-maintained `nhl-api-py` client — standings,
-  schedules, and game metadata.
-- **Hockey-Reference** — pre-2007 goal-timestamp boxscores, scraped politely
-  (one request per ≥4s, cached, resumable). Stathead's bulk-export tier is the
-  sanctioned alternative for larger-scale reuse.
-
-## Testing philosophy
-
-`score_state.py` and `validate/` are held to 100% line coverage; the rest of
-`src/loserpoint` to ≥90%, enforced in CI. The panel-construction test suite
-includes property-based tests (hypothesis), hand-verified "golden game"
-fixtures, and a full simulate-and-recover harness that injects a known
-turtling effect into synthetic data and checks the estimation pipeline
-recovers it.
-
-## Limitations & future work
-
-Tracked as they're discovered in `docs/decisions/bugs_found.md` and the
-limitations section of `docs/methodology.md`.
-
-## Acknowledgments
-
-MoneyPuck.com, the NHL API community client maintainers, and Hockey-Reference.
+- `src/loserpoint/ingest/`: fetch source data.
+- `src/loserpoint/panel/`: build the score-state panel.
+- `src/loserpoint/analysis/`: estimate shot-rate shifts and replay standings.
+- [Decision log](docs/decisions/): choices and checks behind the published estimates.
